@@ -8,9 +8,9 @@ Upstream issue: [spicetify/cli#4095](https://github.com/spicetify/cli/issues/409
 
 ## How it works
 
-The wrapper waits for a deferred webpack callback (`require.O(null, [], cb, 1)`). The webpack runtime only runs deferred callbacks when a chunk loads. If every chunk loaded before the wrapper registered its callback, the callback never runs.
+The wrapper waits for a deferred webpack callback (`require.O(null, [], cb, 1)`). The webpack runtime only runs deferred callbacks when a chunk loads. If the chunks Spotify loads at startup finished before the wrapper registered its callback, the callback never runs.
 
-After `.main-view-container` renders, if the wrapper is still not done, the extension pushes an empty chunk whose runtime calls `require.O()` with no arguments, which is the runtime's own flush. When the wrapper finishes by itself, the flush finds nothing to run and the extension stops polling. It gives up after 60 seconds.
+The window `load` event waits for every chunk script inserted during startup, so once it fires the wrapper has nothing left to wait for. After `load`, while the wrapper is not done, the extension pushes an empty chunk every 100 ms whose runtime calls `require.O()` with no arguments, which is the runtime's own flush. When the wrapper finished by itself, the flush finds nothing to run. The extension stops as soon as the wrapper is ready and gives up 10 seconds after `load`. It does not depend on any Spotify class name or DOM element.
 
 ## Install
 
@@ -51,11 +51,11 @@ Then delete `wrapperStallFix.js` from `$(spicetify path userdata)/Extensions`.
 
 Windows 10, Spotify 1.3.13.2972, Spicetify 2.46.7, Marketplace 1.0.11, normal visible launches, checked over the DevTools protocol 20 seconds after each cold start:
 
-- Without the extension: 2 of 6 cold starts stalled, with AdBlockify not loaded and audio ads enabled.
-- With the extension: 12 of 12 cold starts finished, with AdBlockify loaded and audio ads disabled.
+- Without the extension: 5 of 17 cold starts stalled, with AdBlockify not loaded and audio ads enabled.
+- With the extension: 10 of 10 cold starts finished, with all 31 `Spicetify.ReactComponent` entries, `CosmosAsync`, `Player.origin`, AdBlockify loaded and audio ads disabled. `load` fired about 0.6 s after launch and the wrapper was ready 1.1 to 5.1 s after launch.
 - In a stalled session, running the same flush by hand finished the wrapper and loaded every extension.
 
-To check a session yourself, open DevTools and read `window.__wrapperStallFix`: `flushes` counts the flushes, and `mainViewAt` and `readyAt` are `performance.now()` timestamps in milliseconds.
+To check a session yourself, open DevTools and read `window.__wrapperStallFix`: `flushes` counts the flushes, and `loadAt` and `readyAt` are `performance.now()` timestamps in milliseconds.
 
 ## License
 

@@ -1,16 +1,17 @@
-// Works around https://github.com/spicetify/cli/issues/4095 until https://github.com/spicetify/cli/pull/4096 ships.
+// Works around https://github.com/spicetify/cli/issues/4095.
 //
 // The Spicetify wrapper waits for a deferred webpack callback (`require.O(null, [], cb, 1)`). The runtime only runs
-// deferred callbacks when a chunk loads, so if every chunk loaded before the wrapper registered its callback, the
-// wrapper stalls at "Waiting for required webpack modules to load" and Marketplace never loads any extension.
+// deferred callbacks when a chunk loads, so if the chunks Spotify loads at startup finished before the wrapper
+// registered its callback, the wrapper stalls at "Waiting for required webpack modules to load" and Marketplace never
+// loads any extension.
 //
-// Once the client has rendered and the wrapper is still not done, this pushes an empty chunk whose runtime calls
-// `require.O()` with no arguments, which is the runtime's own flush. When the wrapper finishes by itself, it does nothing.
+// The window `load` event waits for every chunk script inserted during startup, so after it the wrapper has nothing
+// left to wait for. If the wrapper is still not done then, this pushes an empty chunk whose runtime calls
+// `require.O()` with no arguments, which is the runtime's own flush. When the wrapper finished by itself, it does nothing.
 (function wrapperStallFix() {
   const POLL_MS = 100;
-  const GIVE_UP_MS = 60_000;
-  const startedAt = performance.now();
-  const state = { flushes: 0, mainViewAt: null, readyAt: null, gaveUp: false };
+  const GIVE_UP_MS = 10_000;
+  const state = { loadAt: null, flushes: 0, readyAt: null, gaveUp: false };
   window.__wrapperStallFix = state;
 
   const wrapperReady = () => typeof window.Spicetify?.showNotification === "function";
@@ -22,23 +23,25 @@
       if (state.flushes > 0) console.log(`[wrapperStallFix] Wrapper finished after ${state.flushes} flush(es)`);
       return;
     }
-    if (performance.now() - startedAt > GIVE_UP_MS) {
+    if (performance.now() - state.loadAt > GIVE_UP_MS) {
       state.gaveUp = true;
-      console.warn("[wrapperStallFix] Wrapper still not ready after 60 s; giving up");
+      console.warn("[wrapperStallFix] Wrapper still not ready 10 s after load; giving up");
       return;
     }
-    const queue = chunkQueue();
-    if (queue && document.querySelector(".main-view-container")) {
-      state.mainViewAt ??= Math.round(performance.now());
-      try {
-        queue.push([[Symbol("wrapperStallFix")], {}, (require) => require.O()]);
-        state.flushes++;
-      } catch (error) {
-        console.warn("[wrapperStallFix] Flush failed", error);
-      }
+    try {
+      chunkQueue()?.push([[Symbol("wrapperStallFix")], {}, (require) => require.O()]);
+      state.flushes++;
+    } catch (error) {
+      console.warn("[wrapperStallFix] Flush failed", error);
     }
     setTimeout(tick, POLL_MS);
   };
 
-  tick();
+  const start = () => {
+    state.loadAt = Math.round(performance.now());
+    tick();
+  };
+
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
 })();
