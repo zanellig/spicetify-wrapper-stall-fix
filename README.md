@@ -4,7 +4,7 @@ A Spicetify extension that unblocks the wrapper when it stalls at `[spicetifyWra
 
 When the wrapper stalls, Spotify looks normal but `Spicetify.showNotification`, `CosmosAsync` and `Player.origin` stay undefined. Marketplace then never starts, so none of your Marketplace extensions load. If you use an ad blocker extension such as AdBlockify, ads come back. Pressing `Ctrl+R` fixes it until the next launch.
 
-Upstream issue: [spicetify/cli#4095](https://github.com/spicetify/cli/issues/4095). Upstream fix: [spicetify/cli#4096](https://github.com/spicetify/cli/pull/4096). Once a Spicetify release includes the fix, uninstall this extension.
+Upstream issue: [spicetify/cli#4095](https://github.com/spicetify/cli/issues/4095). Upstream fix, in review: [spicetify/cli#4102](https://github.com/spicetify/cli/pull/4102). Once a Spicetify release includes the fix, uninstall this extension.
 
 ## How it works
 
